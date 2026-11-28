@@ -17,6 +17,15 @@
 #include <stdlib.h>
 #include <string.h>
 #include <string>
+#ifdef _WIN32
+# ifndef NOMINMAX
+#  define NOMINMAX
+# endif
+# ifndef WIN32_LEAN_AND_MEAN
+#  define WIN32_LEAN_AND_MEAN
+# endif
+# include <windows.h>
+#endif
 
 #define SCL_MAX 1024
 
@@ -62,7 +71,16 @@ static inline bool scl_pitch (const char *line, double *oct)
 
 static inline bool scl_load (const char *path, Scl *sc)
 {
+#ifdef _WIN32
+    // paths are UTF-8; Windows' fopen wants the local code page, so go through the wide version
+    FILE *f = nullptr;
+    {
+        wchar_t wp [2048];
+        if (MultiByteToWideChar (CP_UTF8, 0, path, -1, wp, 2048) > 0) f = _wfopen (wp, L"r");
+    }
+#else
     FILE *f = fopen (path, "r");
+#endif
     if (!f) return false;
     char line [512];
     int  state = 0, count = 0, got = 0;

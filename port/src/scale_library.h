@@ -3,21 +3,26 @@
 //
 // Used by the plug-in (to load the chosen scale) and by the window (to show the list).
 // Both build their own copy: it is only a directory listing, cheap even for 5000 files.
-// The folder settings are shared through one small file, the same one the older
-// ScalaTuner (Xlib/cairo version) uses: ~/.config/scalatuner/scales_dir.
+// Written with std::filesystem so it builds on Linux, macOS and Windows.
+//
+// The folder settings are one small file, shared with the older ScalaTuner (Xlib/cairo version):
+//   Linux    ~/.config/scalatuner/scales_dir
+//   macOS    ~/Library/Application Support/scalatuner/scales_dir
+//   Windows  %APPDATA%\scalatuner\scales_dir
+// SCALATUNER_SCALES (folders separated by ":" , on Windows by ";") adds folders that are not editable here.
 #pragma once
 #include <algorithm>
-#include <dirent.h>
+#include <filesystem>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
-#include <sys/stat.h>
 #include <string>
+#include <system_error>
 #include <vector>
 
 struct ScaleLibrary
 {
-    std::vector<std::string> env_dirs;    // from SCALATUNER_SCALES (":" separated, not editable here)
+    std::vector<std::string> env_dirs;    // from SCALATUNER_SCALES (not editable here)
     std::vector<std::string> cfg_dirs;    // from the settings file (editable in the window)
     std::vector<std::string> dirs;        // all folders in use
     std::vector<int>         dir_counts;  // .scl files per folder, -1 = folder not found
@@ -26,26 +31,40 @@ struct ScaleLibrary
 
     static std::string home_dir ()
     {
+#ifdef _WIN32
+        const char *h = getenv ("USERPROFILE");
+#else
         const char *h = getenv ("HOME");
+#endif
         return h ? h : "";
     }
-    static std::string config_file () { return home_dir () + "/.config/scalatuner/scales_dir"; }
+
+    static std::filesystem::path settings_dir ()
+    {
+#ifdef _WIN32
+        const char *a = getenv ("APPDATA");
+        return std::filesystem::u8path (a ? a : home_dir ()) / "scalatuner";
+#elif defined(__APPLE__)
+        return std::filesystem::u8path (home_dir ()) / "Library" / "Application Support" / "scalatuner";
+#else
+        return std::filesystem::u8path (home_dir ()) / ".config" / "scalatuner";
+#endif
+    }
+    static std::filesystem::path config_file () { return settings_dir () / "scales_dir"; }
 
     static bool is_dir (const std::string &d)
     {
-        DIR *dd = opendir (d.c_str ());
-        if (!dd) return false;
-        closedir (dd);
-        return true;
+        std::error_code ec;
+        return std::filesystem::is_directory (std::filesystem::u8path (d), ec);
     }
 
     static std::string clean_path (std::string s)
     {
         size_t a = s.find_first_not_of (" \t\r\n"), b = s.find_last_not_of (" \t\r\n");
         s = a == std::string::npos ? "" : s.substr (a, b - a + 1);
-        if (s.size () >= 2 && s [0] == '~' && s [1] == '/') s = home_dir () + s.substr (1);
+        if (s.size () >= 2 && s [0] == '~' && (s [1] == '/' || s [1] == '\\')) s = home_dir () + s.substr (1);
         else if (s == "~") s = home_dir ();
-        while (s.size () > 1 && s.back () == '/') s.pop_back ();
+        while (s.size () > 1 && (s.back () == '/' || s.back () == '\\')) s.pop_back ();
         return s;
     }
 
@@ -59,6 +78,11 @@ struct ScaleLibrary
     {
         env_dirs.clear ();
         cfg_dirs.clear ();
+#ifdef _WIN32
+        const char sep = ';';
+#else
+        const char sep = ':';
+#endif
         const char *env = getenv ("SCALATUNER_SCALES");
         if (env && *env)
         {
@@ -66,7 +90,7 @@ struct ScaleLibrary
             size_t pos = 0;
             while (pos <= e.size ())
             {
-                size_t c = e.find (':', pos);
+                size_t c = e.find (sep, pos);
                 if (c == std::string::npos) c = e.size ();
                 std::string d = clean_path (e.substr (pos, c - pos));
                 if (!d.empty ()) env_dirs.push_back (d);
@@ -74,7 +98,7 @@ struct ScaleLibrary
             }
         }
         bool seeded = false;
-        if (FILE *f = fopen (config_file ().c_str (), "r"))
+        if (FILE *f = fopen (config_file ().string ().c_str (), "r"))
         {
             char line [2048];
             while (fgets (line, sizeof (line), f))
@@ -85,9 +109,9 @@ struct ScaleLibrary
             }
             fclose (f);
         }
-        if (!seeded)   // first run: the standard folder becomes an ordinary, removable entry
+        if (!seeded)   // first run: a standard folder becomes an ordinary, removable entry
         {
-            const char *cand [] = { "/scl", "/scales", "/.scala/scl" };
+            const char *cand [] = { "/scl", "/scales", "/.scala/scl", "/Documents/scl", "/Documents/scales" };
             for (const char *c : cand)
             {
                 std::string d = home_dir () + c;
@@ -103,10 +127,9 @@ struct ScaleLibrary
 
     void save_settings () const
     {
-        std::string dir = home_dir () + "/.config/scalatuner";
-        mkdir ((home_dir () + "/.config").c_str (), 0755);
-        mkdir (dir.c_str (), 0755);
-        if (FILE *f = fopen (config_file ().c_str (), "w"))
+        std::error_code ec;
+        std::filesystem::create_directories (settings_dir (), ec);
+        if (FILE *f = fopen (config_file ().string ().c_str (), "w"))
         {
             fprintf (f, "# seeded\n");
             for (auto &d : cfg_dirs) fprintf (f, "%s\n", d.c_str ());
@@ -114,8 +137,14 @@ struct ScaleLibrary
         }
     }
 
+    static bool has_scl_extension (const std::string &name)
+    {
+        return name.size () > 4 && lower (name.substr (name.size () - 4)) == ".scl";
+    }
+
     void scan ()
     {
+        namespace fs = std::filesystem;
         std::vector<std::string> ds;
         auto add = [&] (const std::string &d) {
             if (!d.empty () && std::find (ds.begin (), ds.end (), d) == ds.end ()) ds.push_back (d);
@@ -129,15 +158,16 @@ struct ScaleLibrary
         for (auto &dir : ds)
         {
             int cnt = 0;
-            DIR *d = opendir (dir.c_str ());
-            if (!d) { counts.push_back (-1); continue; }
-            while (struct dirent *e = readdir (d))
+            std::error_code ec;
+            fs::directory_iterator it (fs::u8path (dir), ec), end;
+            if (ec) { counts.push_back (-1); continue; }
+            for (; it != end; it.increment (ec))
             {
-                size_t l = strlen (e->d_name);
-                if (l > 4 && !strcasecmp (e->d_name + l - 4, ".scl"))
-                    { all.push_back ({ std::string (e->d_name, l - 4), dir + "/" + e->d_name }); cnt++; }
+                if (ec) break;
+                std::string fn = it->path ().filename ().u8string ();
+                if (has_scl_extension (fn))
+                    { all.push_back ({ fn.substr (0, fn.size () - 4), dir + "/" + fn }); cnt++; }
             }
-            closedir (d);
             counts.push_back (cnt);
         }
         std::sort (all.begin (), all.end (), [] (const E &a, const E &b) {

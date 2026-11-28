@@ -23,7 +23,7 @@
 #include <atomic>
 #include <mutex>
 #include <thread>
-#include <unistd.h>
+#include <chrono>
 
 START_NAMESPACE_DISTRHO
 
@@ -317,7 +317,7 @@ private:
                 loadedName = want;
                 loadedPath = path;
             }
-            usleep (20000);
+            std::this_thread::sleep_for (std::chrono::milliseconds (20));
         }
     }
 

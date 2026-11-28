@@ -20,35 +20,23 @@
 #ifndef __RESAMPLER_TABLE_H
 #define __RESAMPLER_TABLE_H
 
-#include <pthread.h>
+#include <mutex>   // was <pthread.h>; std::mutex also builds on Windows (ScalaTuner change, 28 Nov 2026)
 
 namespace LV2AT {
+
+class Resampler_table;
 
 class Resampler_mutex
 {
 private:
 	friend class Resampler_table;
 
-	Resampler_mutex (void)
-	{
-		pthread_mutex_init (&_mutex, 0);
-	}
-	~Resampler_mutex (void)
-	{
-		pthread_mutex_destroy (&_mutex);
-	}
-	void
-	lock (void)
-	{
-		pthread_mutex_lock (&_mutex);
-	}
-	void
-	unlock (void)
-	{
-		pthread_mutex_unlock (&_mutex);
-	}
+	Resampler_mutex (void) {}
+	~Resampler_mutex (void) {}
+	void lock (void)   { _mutex.lock (); }
+	void unlock (void) { _mutex.unlock (); }
 
-	pthread_mutex_t _mutex;
+	std::mutex _mutex;
 };
 
 class Resampler_table

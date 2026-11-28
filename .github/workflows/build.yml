@@ -1,0 +1,143 @@
+# Builds ScalaTuner DPF (the DPF/NanoVG version of ScalaTuner, in port/) for Linux, macOS and Windows and keeps the plugins as downloadable "artifacts" (GitHub -> Actions -> pick a run ->
+# scroll down to Artifacts). Nothing here signs or notarises anything: the macOS and Windows builds are unsigned test builds.
+#
+# WHEN IT RUNS (28 Nov 2026, his decision: the free plan has little artifact storage and few minutes, Windows counts double and
+# macOS ten times, and every push used to build all three and fill the storage):
+#   - Linux (cheap): on a push that changes the code (src/ = the pitch core, port/). Not for manuals or notes.
+#   - macOS + Windows: only when you push a version tag (v1.0, v1.2.3 ...) or press "Run workflow" in the Actions tab and
+#     tick the platforms you want (Linux is ticked by default there).
+#   - A commit message with [skip ci] makes GitHub skip the push-triggered run altogether.
+#   - A new push cancels a run of the same branch that is still going. Artifacts are kept 7 days.
+# The small "plan" job (a few seconds) works out which systems the run needs; the matrix is built from that.
+name: Build
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']             # a version tag builds all three systems (the paths filter below does not apply to tags)
+    paths:
+      - 'src/**'
+      - 'port/**'
+  workflow_dispatch:         # "Run workflow" in the Actions tab, with a tick box for each system
+    inputs:
+      linux:
+        description: Build Linux
+        type: boolean
+        default: true
+      macos:
+        description: Build macOS
+        type: boolean
+        default: false
+      windows:
+        description: Build Windows
+        type: boolean
+        default: false
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: Which systems
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.p.outputs.matrix }}
+      any: ${{ steps.p.outputs.any }}
+    steps:
+      - id: p
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          IN_LINUX: ${{ inputs.linux }}
+          IN_MACOS: ${{ inputs.macos }}
+          IN_WINDOWS: ${{ inputs.windows }}
+        run: |
+          L=false; M=false; W=false
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            L="$IN_LINUX"; M="$IN_MACOS"; W="$IN_WINDOWS"
+          elif [[ "$REF" == refs/tags/v* ]]; then
+            L=true; M=true; W=true
+          else
+            L=true
+          fi
+          ITEMS=""
+          [ "$L" = "true" ] && ITEMS="$ITEMS{\"name\":\"Linux\",\"os\":\"ubuntu-latest\",\"artifact\":\"ScalaTunerDPF-linux\"},"
+          [ "$M" = "true" ] && ITEMS="$ITEMS{\"name\":\"macOS\",\"os\":\"macos-latest\",\"artifact\":\"ScalaTunerDPF-macos\"},"
+          [ "$W" = "true" ] && ITEMS="$ITEMS{\"name\":\"Windows\",\"os\":\"windows-latest\",\"artifact\":\"ScalaTunerDPF-windows\"},"
+          ITEMS="${ITEMS%,}"
+          if [ -z "$ITEMS" ]; then echo "any=false" >> "$GITHUB_OUTPUT"; ITEMS="{\"name\":\"none\",\"os\":\"ubuntu-latest\",\"artifact\":\"none\"}"
+          else echo "any=true" >> "$GITHUB_OUTPUT"; fi
+          echo "matrix={\"include\":[$ITEMS]}" >> "$GITHUB_OUTPUT"
+          echo "systems: $ITEMS"
+
+  build:
+    name: ${{ matrix.name }}
+    needs: plan
+    if: needs.plan.outputs.any == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false          # one system failing must not cancel the others
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive     # DPF lives in port/dpf as a submodule
+
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
+            libxinerama-dev libgl1-mesa-dev libfftw3-dev pkg-config
+
+      # DPF (MSVC) needs Khronos' OpenGL headers, which it tries to download while
+      # configuring; khronos.org answers the runner with 403, which left NanoVG
+      # without glUseProgram/glActiveTexture. Fetch them from Khronos' own GitHub
+      # mirrors instead (DPF skips its download when the files exist) and fail
+      # loudly if they are not real.
+      - name: Windows OpenGL headers
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          mkdir -p port/dpf/khronos/GL port/dpf/khronos/KHR
+          curl -fsSL --retry 3 -o port/dpf/khronos/GL/glext.h https://raw.githubusercontent.com/KhronosGroup/OpenGL-Registry/main/api/GL/glext.h
+          curl -fsSL --retry 3 -o port/dpf/khronos/KHR/khrplatform.h https://raw.githubusercontent.com/KhronosGroup/EGL-Registry/main/api/KHR/khrplatform.h
+          grep -q PFNGLUSEPROGRAMPROC port/dpf/khronos/GL/glext.h
+          ls -la port/dpf/khronos/GL port/dpf/khronos/KHR
+
+      - name: Configure
+        shell: bash
+        run: |
+          EXTRA=""
+          if [ "$RUNNER_OS" = "macOS" ]; then EXTRA="-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"; fi
+          cmake -S port -B build -DCMAKE_BUILD_TYPE=Release $EXTRA
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Collect the plugins
+        shell: bash
+        run: |
+          mkdir -p out
+          cp -R build/bin/ScalaTunerDPF.clap out/
+          ls -R out | head -50
+
+      # macOS bundles are folders; zip them so nothing is lost in the upload.
+      - name: Zip (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          cd out
+          for f in ScalaTunerDPF.clap; do
+            [ -e "$f" ] && ditto -c -k --keepParent "$f" "$f.zip" && rm -rf "$f"
+          done
+          ls -la
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: out
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,3 @@
+[submodule "port/dpf"]
+	path = port/dpf
+	url = https://github.com/DISTRHO/DPF.git
