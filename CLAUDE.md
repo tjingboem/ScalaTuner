@@ -30,3 +30,11 @@ Made `port/` portable and added `.github/workflows/build.yml` (copied from Spect
 - `src/resampler-table.h` (zita-at1) now uses `std::mutex` instead of pthread (the old Makefile build still compiles; old and new plug-in output still bit-identical).
 - `port/CMakeLists.txt`: Linux uses the system FFTW (libfftw3-dev); Windows and macOS build FFTW 3.3.10 from its source tarball (FetchContent, float, no threads; macOS universal arm64+x86_64 with the x86 SIMD options OFF). `Threads::Threads` instead of `-lpthread`; MSVC gets `_USE_MATH_DEFINES NOMINMAX`.
 - Only the Linux build was compiled here. The Windows and macOS builds have NEVER run: expect the first CI run to show compile or link errors (MSVC, the FFTW fetch from fftw.org, the macOS FFTW CMake options). ScalaTuner is a PUBLIC repo (free Actions limits differ from his private repos), so the storage quota that blocks ReaSamp may not apply here; unknown until a run.
+
+## First cloud builds — 29 November 2026 (Actions, run by hand), notes NOT committed (the two fixes below are pushed, with [skip ci])
+- Linux only (run 46249641567): success, artifact `ScalaTunerDPF-linux` 1.1 MB. Public repo: the artifact upload worked while ReaSamp's (private) quota was still full.
+- macOS + Windows (run 46249911629): both failed at Configure: FFTW 3.3.10's own CMakeLists asks for an old CMake minimum that CMake 4 refuses. Fix: `set(CMAKE_POLICY_VERSION_MINIMUM 3.5)` before `FetchContent_Declare(fftw ...)` in `port/CMakeLists.txt` (25d2011).
+- Second run (46249999506): macOS built (universal arm64 + x86_64, FFTW without SIMD) and uploaded `ScalaTunerDPF-macos` 2.6 MB; Windows failed to compile: `Rectangle<float>` in `ScalaTunerUI.cpp` was ambiguous because `scl.h` includes `<windows.h>` (GDI has a function `Rectangle`). Fix: `DGL_NAMESPACE::Rectangle<float>` (5fa8caf).
+- Third run (46250282811, Windows only): success. All three systems now build in the cloud: unsigned test builds, never loaded in a host on Windows or macOS (nobody has run them).
+- Local note: `port/dpf` is a submodule whose own submodules (pugl) are not initialised on this machine; a local build uses `-DDPF_PATH=$HOME/Claude/SpectralTransfer/dpf`.
+- Open: try the Windows and macOS builds in a host; code signing / notarisation for macOS (not done); Windows and macOS settings folders were written but never run.
