@@ -45,6 +45,7 @@ else()
             set(${opt} OFF CACHE BOOL "" FORCE)
         endforeach()
     endif()
+    set(CMAKE_POLICY_VERSION_MINIMUM 3.5)   # FFTW 3.3.10's CMakeLists asks for an old minimum that CMake 4 refuses ("Compatibility with CMake < 3.5 has been removed")
     FetchContent_Declare(fftw
         URL https://www.fftw.org/fftw-3.3.10.tar.gz
         DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
