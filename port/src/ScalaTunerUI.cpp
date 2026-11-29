@@ -267,7 +267,7 @@ protected:
     float text_width (const char *s, double size)
     {
         fontSize ((float)(size * FS));
-        Rectangle<float> bb;
+        DGL_NAMESPACE::Rectangle<float> bb;   // (windows.h, pulled in by scl.h, has a function Rectangle too)
         return textBounds (0.f, 0.f, s, nullptr, bb);
     }
 
