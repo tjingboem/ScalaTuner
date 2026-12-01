@@ -21,7 +21,7 @@ the adjustable detector, Lookahead and Hold.
   **Manual** (whole scale)
 - **Scale Root** sets which MIDI note carries the scale's 1/1 (its sounding Hz is shown next to it); **A Reference** sets the pitch of A4. MIDI notes map one per scale degree
 - Reports its latency to the host (1024 samples at 48 kHz)
-- Saves the scale by name, so projects survive re-ordering of your scale folder
+- Saves the scale itself in the project (and its name), so a project plays the same scale on another computer or from a USB stick, and survives re-ordering of your scale folder
 
 ## Manual
 See [`docs/ScalaTuner.odt`](docs/ScalaTuner.odt) (source text: `docs/ScalaTuner.md`; rebuilt with `tools/make_manual.py`).

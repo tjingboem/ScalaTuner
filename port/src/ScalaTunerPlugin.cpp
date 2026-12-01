@@ -32,7 +32,7 @@ static std::mutex fftw_lock;   // the FFTW planner is not thread-safe
 class ScalaTunerPlugin : public Plugin
 {
 public:
-    ScalaTunerPlugin() : Plugin (P_COUNT, 0, 2)
+    ScalaTunerPlugin() : Plugin (P_COUNT, 0, 3)
     {
         for (int i = 0; i < P_COUNT; i++) fVal [i] = param_info [i].def;
         fCur.twelve_tet ();
@@ -105,8 +105,11 @@ protected:
 
     void initState (uint32_t index, State &s) override
     {
-        if (index == 0) { s.key = "scale"; s.label = "Scale"; s.defaultValue = "12-TET"; }
-        else            { s.key = "rescan"; s.label = "Scale folders changed"; s.defaultValue = "0"; }
+        if (index == 0)      { s.key = "scale"; s.label = "Scale"; s.defaultValue = "12-TET"; }
+        else if (index == 1) { s.key = "rescan"; s.label = "Scale folders changed"; s.defaultValue = "0"; }
+        // The scale itself, kept in the project: "<name>\n<the scale as .scl text>". When it is there and its name is the chosen
+        // one, it is used and the scale files of this computer are not needed (a project moved to another computer keeps its tuning).
+        else                 { s.key = "scaleData"; s.label = "The chosen scale, kept in the project"; s.defaultValue = ""; }
     }
 
     void setState (const char *key, const char *value) override
@@ -115,6 +118,11 @@ protected:
         {
             std::lock_guard<std::mutex> lk (fWantMtx);
             fWant = value;
+        }
+        else if (!strcmp (key, "scaleData"))
+        {
+            std::lock_guard<std::mutex> lk (fWantMtx);
+            fWantData = value;
         }
         else if (!strcmp (key, "rescan"))
         {
@@ -290,13 +298,20 @@ private:
     // Reads the file of the wanted scale in this thread, never in the audio thread.
     void loaderMain ()
     {
-        std::string loadedName = "\x01", loadedPath;
+        std::string loadedName = "\x01", loadedPath, loadedData;
         while (!fQuit)
         {
-            std::string want;
+            std::string want, data;
             {
                 std::lock_guard<std::mutex> lk (fWantMtx);
                 want = fWant;
+                data = fWantData;
+            }
+            // The scale kept in the project counts when it is the one that was chosen ("<name>\n<text>").
+            std::string body;
+            {
+                size_t nl = data.find ('\n');
+                if (nl != std::string::npos && data.compare (0, nl, want) == 0) body = data.substr (nl + 1);
             }
             std::string path;
             {
@@ -304,10 +319,11 @@ private:
                 int idx = fLib.index_of (want);
                 if (idx > 0) path = fLib.paths [idx - 1];
             }
-            if (want != loadedName || path != loadedPath)
+            if (want != loadedName || path != loadedPath || body != loadedData)
             {
                 Scl *tmp = new Scl;
-                if (path.empty () || !scl_load (path.c_str (), tmp)) tmp->twelve_tet ();
+                const bool fromProject = !body.empty () && scl_parse_text (body.c_str (), tmp);
+                if (!fromProject && (path.empty () || !scl_load (path.c_str (), tmp))) tmp->twelve_tet ();
                 {
                     std::lock_guard<std::mutex> lk (fMtx);
                     fCur = *tmp;
@@ -316,6 +332,7 @@ private:
                 delete tmp;
                 loadedName = want;
                 loadedPath = path;
+                loadedData = body;
             }
             std::this_thread::sleep_for (std::chrono::milliseconds (20));
         }
@@ -326,6 +343,7 @@ private:
     ScaleLibrary fLib;
     std::mutex   fNamesMtx;
     std::string  fWant = "12-TET";
+    std::string  fWantData;            // [PROJECT-SCALE] "<name>\n<.scl text>" of the scale kept in the project
     mutable std::mutex fWantMtx;
 
     std::mutex   fMtx;                 // loader writes fCur, audio try_locks

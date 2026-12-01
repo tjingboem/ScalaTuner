@@ -49,7 +49,7 @@ Click a name in the list to choose that scale. Turn the mouse wheel over the lis
 
 To find a scale, click the search box and type. The list shrinks to the names that contain what you typed; the number at the right of the box tells you how many are left. Backspace removes a letter, Escape clears the box, and Return chooses the scale if only one is left. Some hosts keep the keyboard for themselves; if typing does nothing, click the box again.
 
-The scale is saved with the project by its name, not by its place in the list. So adding files to the folder later does not change which scale a project uses. If the file is missing when the project is opened, ScalaTuner uses 12-TET.
+The scale is saved with the project: its name, and the scale itself (all its degrees). So the project plays the same scale on another computer, or from a USB stick, even when that computer does not have the scale file. Adding files to the folder later does not change which scale a project uses. A project made with an older version has only the name; the next time you open ScalaTuner's window on a computer that has the file, the scale is stored in the project. If a project has only the name and the file is missing, ScalaTuner uses 12-TET.
 
 ## The grid strip
 
@@ -105,7 +105,7 @@ The Settings page also holds the scale folders. Under SCALE FOLDERS it lists eve
 - To remove a folder, click the x at the right of its line. The files are not touched. A folder that you removed does not come back by itself.
 - Folders from the environment variable have no x, because they are not part of the file in ~/.config. They go away when you unset the variable.
 
-The folders are the same for every ScalaTuner in the project and in other projects. The scale a project uses is saved by name; if the file is no longer there when the project is opened, ScalaTuner uses 12-TET.
+The folders are the same for every ScalaTuner in the project and in other projects. The scale a project uses is saved in the project itself, so a missing file does not matter for projects saved with this version.
 
 All seven settings can be automated by the host, like the sliders on the Main page.
 

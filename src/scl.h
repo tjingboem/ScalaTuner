@@ -69,24 +69,15 @@ static inline bool scl_pitch (const char *line, double *oct)
     return true;
 }
 
-static inline bool scl_load (const char *path, Scl *sc)
+// The reading itself, from any source of lines: next (buf, size) fills one line and returns false at the end.
+template <class NextLine>
+static inline bool scl_parse_lines (NextLine next, Scl *sc)
 {
-#ifdef _WIN32
-    // paths are UTF-8; Windows' fopen wants the local code page, so go through the wide version
-    FILE *f = nullptr;
-    {
-        wchar_t wp [2048];
-        if (MultiByteToWideChar (CP_UTF8, 0, path, -1, wp, 2048) > 0) f = _wfopen (wp, L"r");
-    }
-#else
-    FILE *f = fopen (path, "r");
-#endif
-    if (!f) return false;
     char line [512];
     int  state = 0, count = 0, got = 0;
     bool ok = false;
     sc->desc [0] = 0;
-    while (fgets (line, sizeof (line), f))
+    while (next (line, sizeof (line)))
     {
         if (line [0] == '!') continue;
         if (state == 0)
@@ -111,10 +102,63 @@ static inline bool scl_load (const char *path, Scl *sc)
         }
         if (state == 2 && got == count) { ok = true; break; }
     }
-    fclose (f);
     if (!ok || sc->oct [count - 1] <= 0) return false; // period must exceed 1/1
     sc->n = count;
     return true;
+}
+
+static inline bool scl_load (const char *path, Scl *sc)
+{
+#ifdef _WIN32
+    // paths are UTF-8; Windows' fopen wants the local code page, so go through the wide version
+    FILE *f = nullptr;
+    {
+        wchar_t wp [2048];
+        if (MultiByteToWideChar (CP_UTF8, 0, path, -1, wp, 2048) > 0) f = _wfopen (wp, L"r");
+    }
+#else
+    FILE *f = fopen (path, "r");
+#endif
+    if (!f) return false;
+    bool ok = scl_parse_lines ([f] (char *b, size_t n) { return fgets (b, (int)n, f) != nullptr; }, sc);
+    fclose (f);
+    return ok;
+}
+
+// The same scale from text in the .scl format (the scale kept inside a project: see scl_serialize).
+static inline bool scl_parse_text (const char *text, Scl *sc)
+{
+    const char *p = text;
+    return scl_parse_lines ([&p] (char *b, size_t n)
+    {
+        if (!*p) return false;
+        size_t l = strcspn (p, "\n");
+        size_t c = l < n - 2 ? l : n - 2;
+        memcpy (b, p, c);
+        b [c] = '\n';
+        b [c + 1] = 0;
+        p += l;
+        if (*p == '\n') p++;
+        return true;
+    }, sc);
+}
+
+// The scale as text in the .scl format (every degree in cents, nine decimals: always a line with a '.', so it reads back as cents).
+static inline std::string scl_serialize (const Scl *sc)
+{
+    std::string out;
+    std::string d = sc->desc;
+    for (char &c : d) if (c == '\n' || c == '\r') c = ' ';
+    out += d + "\n";
+    char b [64];
+    snprintf (b, sizeof (b), "%d\n", sc->n);
+    out += b;
+    for (int i = 0; i < sc->n; i++)
+    {
+        snprintf (b, sizeof (b), "%.9f\n", sc->oct [i] * 1200.0);
+        out += b;
+    }
+    return out;
 }
 
 struct TabInfo

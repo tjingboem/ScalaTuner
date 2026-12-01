@@ -114,6 +114,11 @@ protected:
                 scrollToSelected ();
             }
         }
+        else if (!strcmp (key, "scaleData"))
+        {
+            fDataText = value ? value : "";
+            loadScl ();
+        }
         else if (!strcmp (key, "rescan"))
         {
             fLib.load_settings ();
@@ -124,14 +129,52 @@ protected:
         }
     }
 
-    void uiIdle () override { repaint (); }   // the displays move all the time
+    void uiIdle () override
+    {
+        repaint ();   // the displays move all the time
+        // [PROJECT-SCALE] A project made before the scale was kept in it: once the states have arrived, store the scale in the project.
+        if (fUpgradeWait > 0 && --fUpgradeWait == 0)
+        {
+            std::string body;
+            if (fScaleName != "12-TET" && !projectScaleBody (body) && fLib.index_of (fScaleName) > 0) sendScaleData ();
+        }
+    }
 
     // ---------------------------------------------------------------- helpers
 
     int currentIndex () const { int i = fLib.index_of (fScaleName); return i < 0 ? 0 : i; }
 
+    // [PROJECT-SCALE] The scale kept in the project ("<name>\n<.scl text>") counts when it is the chosen one, like in the plug-in.
+    bool projectScaleBody (std::string &body) const
+    {
+        size_t nl = fDataText.find ('\n');
+        if (nl == std::string::npos || fDataText.compare (0, nl, fScaleName) != 0) return false;
+        body = fDataText.substr (nl + 1);
+        return !body.empty ();
+    }
+
+    // Tells the plug-in the scale itself, so it is saved with the project (empty for 12-TET).
+    void sendScaleData ()
+    {
+        int idx = fLib.index_of (fScaleName);
+        std::string out;
+        if (idx > 0)
+        {
+            Scl tmp;
+            if (scl_load (fLib.paths [idx - 1].c_str (), &tmp)) out = fScaleName + "\n" + scl_serialize (&tmp);
+        }
+        fDataText = out;
+        setState ("scaleData", out.c_str ());
+    }
+
     void loadScl ()
     {
+        std::string body;
+        if (projectScaleBody (body))
+        {
+            Scl tmp;
+            if (scl_parse_text (body.c_str (), &tmp)) { fScl = tmp; fSclOk = true; return; }
+        }
         int idx = fLib.index_of (fScaleName);
         fSclOk = true;
         if (idx > 0)
@@ -150,7 +193,9 @@ protected:
     void chooseScale (int idx)
     {
         fScaleName = fLib.name_at (idx);
+        fDataText.clear ();
         setState ("scale", fScaleName.c_str ());
+        sendScaleData ();
         loadScl ();
     }
 
@@ -285,8 +330,8 @@ protected:
         int cur = currentIndex ();
         {
             double period = fScl.oct [fScl.n - 1];
-            snprintf (b, sizeof (b), "%s   %d notes, period %.2f cents%s", fLib.name_at (cur).c_str (), fScl.n,
-                      period * 1200.0, fSclOk ? "" : "   (unreadable, using 12-TET)");
+            snprintf (b, sizeof (b), "%s   %d notes, period %.2f cents%s", (fLib.index_of (fScaleName) < 0 && fSclOk ? fScaleName : fLib.name_at (cur)).c_str (), fScl.n,
+                      period * 1200.0, fSclOk ? (fLib.index_of (fScaleName) < 0 ? "   (kept in the project)" : "") : "   (unreadable, using 12-TET)");
             text_ ((credit_end + 14 + TAB_X - 14) / 2, 28, b, 13, fSclOk ? 0x9fd8ff : 0xff8a7a, 2);
         }
 
@@ -751,6 +796,8 @@ protected:
 
     ScaleLibrary fLib;
     std::string  fScaleName = "12-TET";
+    std::string  fDataText;            // [PROJECT-SCALE] "<name>\n<.scl text>" as the plug-in has it
+    int          fUpgradeWait = 90;    // frames until a scale of an older project is stored in it
     Scl          fScl;
     bool         fSclOk = true;
 
