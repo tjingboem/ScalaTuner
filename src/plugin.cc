@@ -739,6 +739,34 @@ static bool state_save (const clap_plugin_t *pl, const clap_ostream_t *s)
     char b [256];
     int si = (int)lrint (p->val [P_SCALE]);
     t += "scale=" + std::string (si > 0 && si <= p->nscales ? p->names [si - 1] : "12-TET") + "\n";
+    // [PROJECT-SCALE] 22 Dec 2026 (corrections #55): the scale itself goes into the project too, one
+    // "scl=" line per line of .scl text, so a computer without the file still plays it (see state_load).
+    if (si > 0)
+    {
+        std::string body;
+        {
+            std::lock_guard<std::mutex> lk (p->mtx);
+            if (p->cur_index == si && p->cur_ok) body = scl_serialize (&p->cur);
+        }
+        if (body.empty ())   // not loaded yet: read the file
+        {
+            std::string path;
+            {
+                std::lock_guard<std::mutex> lk (p->names_mtx);
+                if (si <= (int)p->paths.size ()) path = p->paths [si - 1];
+            }
+            Scl tmp;
+            if (!path.empty () && scl_load (path.c_str (), &tmp)) body = scl_serialize (&tmp);
+        }
+        size_t a = 0;
+        while (a < body.size ())
+        {
+            size_t e = body.find ('\n', a);
+            if (e == std::string::npos) e = body.size ();
+            t += "scl=" + body.substr (a, e - a) + "\n";
+            a = e + 1;
+        }
+    }
     for (int i = 1; i < P_COUNT; i++)
     {
         snprintf (b, sizeof (b), "p%d=%.9g\n", i, (double)p->val [i]);
@@ -763,6 +791,7 @@ static bool state_load (const clap_plugin_t *pl, const clap_istream_t *s)
     char buf [1024];
     int64_t r;
     while ((r = s->read (s, buf, sizeof (buf))) > 0) t.append (buf, r);
+    std::string scale_name, scale_text;   // [PROJECT-SCALE]
     size_t pos = 0;
     while (pos < t.size ())
     {
@@ -779,12 +808,50 @@ static bool state_load (const clap_plugin_t *pl, const clap_istream_t *s)
             for (int i = 0; i < p->nscales; i++)
                 if (p->names [i] == v) { idx = i + 1; break; }
             p->val [P_SCALE] = idx;
+            scale_name = v;
         }
+        else if (k == "scl")
+            scale_text += v + "\n";
         else if (k.size () >= 2 && k [0] == 'p')
         {
             int i = atoi (k.c_str () + 1);
             if (i > 0 && i < P_COUNT)
                 p->val [i] = clampd (atof (v.c_str ()), param_info [i].min, param_info [i].max);
+        }
+    }
+    // [PROJECT-SCALE] the scale is not in the library here (another computer): write the kept text as
+    // ~/.config/scalatuner/project_scales/<name>.scl, add that folder to the folders in use (for this
+    // session, not to the settings file) and choose it. A library scale of the same name wins.
+    if (!scale_name.empty () && scale_name != "12-TET" && lrint (p->val [P_SCALE]) == 0 && !scale_text.empty ())
+    {
+        Scl test;
+        bool safe = scale_name.find ('/') == std::string::npos && scale_name.find ('\\') == std::string::npos
+                    && scale_name != "." && scale_name != "..";
+        if (safe && scl_parse_text (scale_text.c_str (), &test))
+        {
+            std::string dir = home_dir () + "/.config/scalatuner";
+            mkdir ((home_dir () + "/.config").c_str (), 0755);
+            mkdir (dir.c_str (), 0755);
+            dir += "/project_scales";
+            mkdir (dir.c_str (), 0755);
+            std::string path = dir + "/" + scale_name + ".scl";
+            if (FILE *f = fopen (path.c_str (), "w"))
+            {
+                fputs (("! " + scale_name + ".scl\n!\n" + scale_text).c_str (), f);
+                fclose (f);
+                if (std::find (p->env_dirs.begin (), p->env_dirs.end (), dir) == p->env_dirs.end ())
+                    p->env_dirs.push_back (dir);
+                scan_scales (p);
+                int idx = 0;
+                {
+                    std::lock_guard<std::mutex> lk (p->names_mtx);
+                    for (int i = 0; i < p->nscales; i++)
+                        if (p->names [i] == scale_name) { idx = i + 1; break; }
+                }
+                p->val [P_SCALE] = idx;
+                if (p->host_params)
+                    p->host_params->rescan (p->host, CLAP_PARAM_RESCAN_INFO | CLAP_PARAM_RESCAN_VALUES | CLAP_PARAM_RESCAN_TEXT);
+            }
         }
     }
     return true;
