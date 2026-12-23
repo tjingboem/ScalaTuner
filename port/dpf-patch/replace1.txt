@@ -1,0 +1,7 @@
+// [PROJECT-SCALES] ScalaTuner patch (the same hook as ReaSamp's [PROJECT-FILES]): a host-aware filter for state values.
+// The plug-in may set it (at static init); it is called with the CLAP host for every state value: mode 0 = loading a
+// project, 1 = sent by the UI, 2 = saving. It returns true and fills `out` when the value changes.
+typedef bool (*d_stateFilterFunc)(const void* clapHost, const char* key, const char* value, int mode, char* out, size_t outSize);
+d_stateFilterFunc d_stateFilter = nullptr;
+
+class PluginCLAP : ClapEventQueue

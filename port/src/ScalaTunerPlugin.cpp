@@ -20,6 +20,7 @@
 #include "scale_library.h"
 #include "retuner.h"
 #include "scl.h"
+#include "project_scales.h"   // [PROJECT-SCALES]
 #include <atomic>
 #include <mutex>
 #include <thread>
@@ -129,6 +130,7 @@ protected:
             // The window changed the folder list (it saved the settings file): read it again.
             ScaleLibrary lib;
             lib.load_settings ();
+            lib.project_dir = project_scales::current ();   // [PROJECT-SCALES]
             lib.scan ();
             std::lock_guard<std::mutex> lk (fNamesMtx);
             fLib = lib;
@@ -299,8 +301,23 @@ private:
     void loaderMain ()
     {
         std::string loadedName = "\x01", loadedPath, loadedData;
+        std::string libProject;   // [PROJECT-SCALES] the project Scales folder the library was scanned with
         while (!fQuit)
         {
+            // [PROJECT-SCALES] another project folder became known (loading, choosing, saving): scan again
+            {
+                std::string pd = project_scales::current ();
+                if (pd != libProject)
+                {
+                    ScaleLibrary lib;
+                    lib.load_settings ();
+                    lib.project_dir = pd;
+                    lib.scan ();
+                    std::lock_guard<std::mutex> lk (fNamesMtx);
+                    fLib = lib;
+                    libProject = pd;
+                }
+            }
             std::string want, data;
             {
                 std::lock_guard<std::mutex> lk (fWantMtx);
@@ -370,5 +387,10 @@ private:
 };
 
 Plugin *createPlugin () { return new ScalaTunerPlugin (); }
+
+// [PROJECT-SCALES] the hook of the patched DPF CLAP wrapper (port/dpf-patch); see project_scales.h
+typedef bool (*d_stateFilterFunc) (const void*, const char*, const char*, int, char*, size_t);
+extern d_stateFilterFunc d_stateFilter;
+static const struct StProjectScalesInit { StProjectScalesInit () { d_stateFilter = &project_scales::stateFilter; } } sStProjectScalesInit;
 
 END_NAMESPACE_DISTRHO

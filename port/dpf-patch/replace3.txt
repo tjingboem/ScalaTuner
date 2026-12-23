@@ -1,0 +1,6 @@
+                            // [PROJECT-SCALES]
+                            char filtered[4096];
+                            if (d_stateFilter != nullptr && d_stateFilter(fHost, key, value, 0, filtered, sizeof(filtered)))
+                                value = filtered;
+
+                            fStateMap[key] = value;

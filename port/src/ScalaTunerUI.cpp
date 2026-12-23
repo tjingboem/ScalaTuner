@@ -7,6 +7,7 @@
 #include "params.h"
 #include "scale_library.h"
 #include "scl.h"
+#include "project_scales.h"   // [PROJECT-SCALES]
 #include "NotoSansData.h"
 #include <algorithm>
 #include <chrono>
@@ -90,6 +91,7 @@ public:
         fFont = createFontFromMemory ("noto", NotoSans_Regular_ttf, NotoSans_Regular_ttf_len, false);
         for (int i = 0; i < P_COUNT; i++) fVal [i] = param_info [i].def;
         fLib.load_settings ();
+        fLib.project_dir = project_scales::current ();   // [PROJECT-SCALES]
         fLib.scan ();
         fScl.twelve_tet ();
         rebuildList ();
@@ -122,6 +124,7 @@ protected:
         else if (!strcmp (key, "rescan"))
         {
             fLib.load_settings ();
+            fLib.project_dir = project_scales::current ();   // [PROJECT-SCALES]
             fLib.scan ();
             rebuildList ();
             loadScl ();
@@ -132,6 +135,19 @@ protected:
     void uiIdle () override
     {
         repaint ();   // the displays move all the time
+        // [PROJECT-SCALES] the project's Scales folder became known or changed (a save may have made it): scan again
+        if (++fProjectCheck >= 15)
+        {
+            fProjectCheck = 0;
+            std::string pd = project_scales::current ();
+            if (pd != fLib.project_dir)
+            {
+                fLib.project_dir = pd;
+                fLib.scan ();
+                rebuildList ();
+                loadScl ();
+            }
+        }
         // [PROJECT-SCALE] A project made before the scale was kept in it: once the states have arrived, store the scale in the project.
         if (fUpgradeWait > 0 && --fUpgradeWait == 0)
         {
@@ -797,6 +813,7 @@ protected:
     ScaleLibrary fLib;
     std::string  fScaleName = "12-TET";
     std::string  fDataText;            // [PROJECT-SCALE] "<name>\n<.scl text>" as the plug-in has it
+    int          fProjectCheck = 0;    // [PROJECT-SCALES] frames since the project folder was last looked at
     int          fUpgradeWait = 90;    // frames until a scale of an older project is stored in it
     Scl          fScl;
     bool         fSclOk = true;

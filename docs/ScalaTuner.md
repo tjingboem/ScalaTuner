@@ -51,6 +51,8 @@ To find a scale, click the search box and type. The list shrinks to the names th
 
 The scale is saved with the project: its name, and the scale itself (all its degrees). So the project plays the same scale on another computer, or from a USB stick, even when that computer does not have the scale file. Adding files to the folder later does not change which scale a project uses. A project made with an older version has only the name; the next time you open ScalaTuner's window on a computer that has the file, the scale is stored in the project. If a project has only the name and the file is missing, ScalaTuner uses 12-TET.
 
+The scale is also kept as a file, in the folder Scales inside the project's folder (in REAPER). It is written when you choose a scale and when the project is saved; nothing is written while the project has never been saved, the first save does it. The file is the one from your scale folders, or, when that is not there, the scale as kept in the project. A different scale with the same name is kept as "name (2).scl". ScalaTuner lists the scales of that folder with the others, so on another computer the scales of the project can be chosen without copying your scale folders. ReaMicro's ReaMicro Scale Picker uses the same folder.
+
 ## The grid strip
 
 The strip shows one period of the scale, starting at the Scale Root. Each thin blue line is a scale note. The first line, on the far left, is the first scale note (1/1); the white line on the far right is the same scale note, one period higher. A scale with 24 notes or fewer has the step number of each scale note under its line.

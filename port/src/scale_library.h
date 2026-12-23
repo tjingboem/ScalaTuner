@@ -24,6 +24,7 @@ struct ScaleLibrary
 {
     std::vector<std::string> env_dirs;    // from SCALATUNER_SCALES (not editable here)
     std::vector<std::string> cfg_dirs;    // from the settings file (editable in the window)
+    std::string              project_dir; // [PROJECT-SCALES] <project>/Scales, "" = none; listed last, a name already found is skipped
     std::vector<std::string> dirs;        // all folders in use
     std::vector<int>         dir_counts;  // .scl files per folder, -1 = folder not found
     std::vector<std::string> names;       // scale names, sorted
@@ -151,12 +152,16 @@ struct ScaleLibrary
         };
         for (auto &d : env_dirs) add (d);
         for (auto &d : cfg_dirs) add (d);
+        const size_t nOther = ds.size ();
+        add (project_dir);
 
         struct E { std::string name, path; };
         std::vector<E> all;
         std::vector<int> counts;
-        for (auto &dir : ds)
+        for (size_t di = 0; di < ds.size (); di++)
         {
+            const std::string &dir = ds [di];
+            const bool isProject = di >= nOther;   // [PROJECT-SCALES]
             int cnt = 0;
             std::error_code ec;
             fs::directory_iterator it (fs::u8path (dir), ec), end;
@@ -166,7 +171,17 @@ struct ScaleLibrary
                 if (ec) break;
                 std::string fn = it->path ().filename ().u8string ();
                 if (has_scl_extension (fn))
-                    { all.push_back ({ fn.substr (0, fn.size () - 4), dir + "/" + fn }); cnt++; }
+                {
+                    std::string nm = fn.substr (0, fn.size () - 4);
+                    cnt++;
+                    if (isProject)   // the same name in another folder: listed once (the other folder's file)
+                    {
+                        bool dup = false;
+                        for (size_t k = 0; k < all.size () && !dup; k++) dup = all [k].name == nm;
+                        if (dup) continue;
+                    }
+                    all.push_back ({ nm, dir + "/" + fn });
+                }
             }
             counts.push_back (cnt);
         }

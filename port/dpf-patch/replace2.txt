@@ -1,0 +1,22 @@
+       #if DISTRHO_PLUGIN_WANT_STATE
+        // [PROJECT-SCALES] saving: the filter sees every value; a changed value goes to the plug-in and the UI as well
+        if (d_stateFilter != nullptr)
+        {
+            std::vector<std::pair<String, String> > changed;
+            char filtered[4096];
+            for (StringMap::const_iterator cit=fStateMap.begin(), cite=fStateMap.end(); cit != cite; ++cit)
+                if (d_stateFilter(fHost, cit->first, cit->second, 2, filtered, sizeof(filtered)))
+                    changed.push_back(std::make_pair(cit->first, String(filtered)));
+            for (size_t i=0; i<changed.size(); ++i)
+            {
+                fStateMap[changed[i].first] = changed[i].second;
+                fPlugin.setState(changed[i].first, changed[i].second);
+               #if DISTRHO_PLUGIN_HAS_UI
+                if (ClapUI* const ui = fUI.get())
+                    ui->setStateFromPlugin(changed[i].first, changed[i].second);
+               #endif
+            }
+        }
+       #endif
+
+        String state;

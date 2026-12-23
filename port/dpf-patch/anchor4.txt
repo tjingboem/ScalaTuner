@@ -1,0 +1,2 @@
+    void setStateFromUI(const char* const key, const char* const value) override
+    {

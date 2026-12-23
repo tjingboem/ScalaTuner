@@ -1,0 +1,7 @@
+    void setStateFromUI(const char* const key, const char* value) override
+    {
+        // [PROJECT-SCALES]
+        char filtered[4096];
+        if (d_stateFilter != nullptr && d_stateFilter(fHost, key, value, 1, filtered, sizeof(filtered)))
+            value = filtered;
+

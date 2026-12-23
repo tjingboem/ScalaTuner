@@ -17,7 +17,28 @@ set(DPF_PATH "${DPF_DEFAULT}" CACHE PATH "Path to DPF")
 if(NOT EXISTS "${DPF_PATH}/CMakeLists.txt")
     message(FATAL_ERROR "DPF not found at '${DPF_PATH}'. Run: git submodule update --init --recursive")
 endif()
-add_subdirectory(${DPF_PATH} dpf)
+# [PROJECT-SCALES] 23 Dec 2026: DPF's CLAP wrapper gets a small patch (dpf-patch/, the same hook as ReaSamp's): every state
+# value passes a filter that knows the CLAP host, so ScalaTuner can ask REAPER for the project folder and keep the chosen
+# scale in <project>/Scales. DPF itself stays untouched: a copy in the build folder is patched.
+set(DPF_PATCHED "${CMAKE_BINARY_DIR}/dpf-patched")
+if(NOT EXISTS "${DPF_PATCHED}/.scalatuner-patched")
+    file(REMOVE_RECURSE "${DPF_PATCHED}")
+    file(COPY "${DPF_PATH}/" DESTINATION "${DPF_PATCHED}" PATTERN ".git" EXCLUDE)
+    set(CLAP_CPP "${DPF_PATCHED}/distrho/src/DistrhoPluginCLAP.cpp")
+    file(READ "${CLAP_CPP}" CLAP_TEXT)
+    foreach(n 1 2 3 4)
+        file(READ "${CMAKE_CURRENT_SOURCE_DIR}/dpf-patch/anchor${n}.txt" ANCHOR)
+        file(READ "${CMAKE_CURRENT_SOURCE_DIR}/dpf-patch/replace${n}.txt" REPLACEMENT)
+        string(FIND "${CLAP_TEXT}" "${ANCHOR}" POS)
+        if(POS EQUAL -1)
+            message(FATAL_ERROR "dpf-patch/anchor${n}.txt not found in the DPF at '${DPF_PATH}'")
+        endif()
+        string(REPLACE "${ANCHOR}" "${REPLACEMENT}" CLAP_TEXT "${CLAP_TEXT}")
+    endforeach()
+    file(WRITE "${CLAP_CPP}" "${CLAP_TEXT}")
+    file(WRITE "${DPF_PATCHED}/.scalatuner-patched" "")
+endif()
+add_subdirectory(${DPF_PATCHED} dpf)
 
 # FFTW (single precision) for the pitch core. Linux: the system package. Windows and macOS have none that
 # is easy to use in CI, so FFTW is built from its source release together with the plug-in.

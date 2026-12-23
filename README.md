@@ -22,6 +22,7 @@ the adjustable detector, Lookahead and Hold.
 - **Scale Root** sets which MIDI note carries the scale's 1/1 (its sounding Hz is shown next to it); **A Reference** sets the pitch of A4. MIDI notes map one per scale degree
 - Reports its latency to the host (1024 samples at 48 kHz)
 - Saves the scale itself in the project (and its name), so a project plays the same scale on another computer or from a USB stick, and survives re-ordering of your scale folder
+- Keeps the chosen scale as a file in `<project>/Scales` (REAPER), and lists that folder too, so on another computer the project's scales can be chosen (shared with ReaMicro's ReaMicro Scale Picker)
 
 ## Manual
 See [`docs/ScalaTuner.odt`](docs/ScalaTuner.odt) (source text: `docs/ScalaTuner.md`; rebuilt with `tools/make_manual.py`).
