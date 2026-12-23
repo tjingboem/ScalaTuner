@@ -5,11 +5,11 @@
 
 // While the older Xlib/cairo ScalaTuner exists next to this one, this build has its own
 // name and ID so both can be installed and compared in the host.
-#define DISTRHO_PLUGIN_NAME     "ScalaTuner DPF"
+#define DISTRHO_PLUGIN_NAME     "ScalaTuner"
 #define DISTRHO_PLUGIN_URI      "https://tjingboem.github.io/plugins/scalatuner-dpf"
-#define DISTRHO_PLUGIN_CLAP_ID  "org.tjingboem.scalatuner.dpf"
+#define DISTRHO_PLUGIN_CLAP_ID  "org.tjingboem.scalatuner.dpf"   // kept when the name lost "DPF" (23 Dec 2026): projects find the plug-in by this ID
 #define DISTRHO_PLUGIN_BRAND    "tjingboem"
-#define DISTRHO_PLUGIN_LABEL    "ScalaTunerDPF"
+#define DISTRHO_PLUGIN_LABEL    "ScalaTuner"
 #define DISTRHO_PLUGIN_LICENSE  "GPL-3.0-or-later"
 #define DISTRHO_PLUGIN_VERSION  "0, 2, 0"
 

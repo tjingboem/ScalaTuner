@@ -42,16 +42,23 @@ On first run the first of `~/scl`, `~/scales`, `~/.scala/scl` that exists is add
 
 A good source is the Scala scale archive (more than 5200 `.scl` files): [scales.zip](https://www.huygens-fokker.org/docs/scales.zip), with a [contents listing](https://www.huygens-fokker.org/docs/scalesdir.txt) that describes every scale. To search the archive on the web (by name, description, number of tones), use the [ScalaVista Online Scale Archive](https://scalavista.zentralzone.com/scalearchive.php) by H-Pi Instruments. Download page: https://www.huygens-fokker.org/scala/downloads.html
 
-## Build (Linux, X11)
-Needs a C++ compiler, `fftw3f`, `x11` and `cairo` development packages.
+## Build
+The plug-in is built with DPF (in `port/`); the file is `ScalaTuner.clap`.
+Needs CMake, a C++ compiler and the `fftw3f` development package (on Windows and macOS FFTW is built from source).
 
 ```
-make
-cp build/ScalaTuner.clap ~/.clap/
+cmake port -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+cp build/bin/ScalaTuner.clap ~/.clap/
 ```
 
-The CLAP headers are included in `include/`. It was developed and tested against REAPER on Linux Mint 22.
-The GUI uses X11, so there is no Wayland-native window; other hosts and platforms are untested.
+`port/dpf` is a git submodule. Developed and tested against REAPER on Linux Mint 22; Windows and macOS builds come from
+GitHub Actions and are not yet tried in a host.
+
+The first ScalaTuner (an Xlib/cairo window, `src/plugin.cc` and `src/gui.cc`, built with a Makefile) was removed on
+23 Dec 2026; it is in the git history. Its pitch core (`src/retuner.cc`, the resampler and `src/scl.h`) is the one the current
+plug-in uses. Until 23 Dec 2026 the current plug-in was called "ScalaTuner DPF" (file `ScalaTunerDPF.clap`); projects
+made with it open with the renamed plug-in, because its CLAP ID did not change.
 
 ## Status
 Early. The DSP and GUI were tested with a synthetic test host (pitch snapping, latency, state save/load, GUI
@@ -60,6 +67,6 @@ interaction). Listening tests on real voices and testing in more hosts are still
 ## Credits and licence
 - Pitch tracking core: **zita-at1** 0.8.2, (C) 2010-2024 Fons Adriaensen, GPL v3
 - Resampler: from Fons Adriaensen's zita-resampler, via x42's fat1.lv2 (GPL)
-- CLAP headers: free-audio/clap, MIT (see `include/CLAP-LICENSE`)
+- DPF: (C) Filipe Coelho and contributors, ISC licence (in `port/dpf`)
 
 ScalaTuner is distributed under the **GNU General Public License v3** (see `LICENSE`).

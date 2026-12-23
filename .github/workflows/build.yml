@@ -1,4 +1,4 @@
-# Builds ScalaTuner DPF (the DPF/NanoVG version of ScalaTuner, in port/) for Linux, macOS and Windows and keeps the plugins as downloadable "artifacts" (GitHub -> Actions -> pick a run ->
+# Builds ScalaTuner (the DPF/NanoVG plug-in in port/) for Linux, macOS and Windows and keeps the plugins as downloadable "artifacts" (GitHub -> Actions -> pick a run ->
 # scroll down to Artifacts). Nothing here signs or notarises anything: the macOS and Windows builds are unsigned test builds.
 #
 # WHEN IT RUNS (28 Nov 2026, his decision: the free plan has little artifact storage and few minutes, Windows counts double and
@@ -63,9 +63,9 @@ jobs:
             L=true
           fi
           ITEMS=""
-          [ "$L" = "true" ] && ITEMS="$ITEMS{\"name\":\"Linux\",\"os\":\"ubuntu-latest\",\"artifact\":\"ScalaTunerDPF-linux\"},"
-          [ "$M" = "true" ] && ITEMS="$ITEMS{\"name\":\"macOS\",\"os\":\"macos-latest\",\"artifact\":\"ScalaTunerDPF-macos\"},"
-          [ "$W" = "true" ] && ITEMS="$ITEMS{\"name\":\"Windows\",\"os\":\"windows-latest\",\"artifact\":\"ScalaTunerDPF-windows\"},"
+          [ "$L" = "true" ] && ITEMS="$ITEMS{\"name\":\"Linux\",\"os\":\"ubuntu-latest\",\"artifact\":\"ScalaTuner-linux\"},"
+          [ "$M" = "true" ] && ITEMS="$ITEMS{\"name\":\"macOS\",\"os\":\"macos-latest\",\"artifact\":\"ScalaTuner-macos\"},"
+          [ "$W" = "true" ] && ITEMS="$ITEMS{\"name\":\"Windows\",\"os\":\"windows-latest\",\"artifact\":\"ScalaTuner-windows\"},"
           ITEMS="${ITEMS%,}"
           if [ -z "$ITEMS" ]; then echo "any=false" >> "$GITHUB_OUTPUT"; ITEMS="{\"name\":\"none\",\"os\":\"ubuntu-latest\",\"artifact\":\"none\"}"
           else echo "any=true" >> "$GITHUB_OUTPUT"; fi
@@ -122,7 +122,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p out
-          cp -R build/bin/ScalaTunerDPF.clap out/
+          cp -R build/bin/ScalaTuner.clap out/
           ls -R out | head -50
 
       # macOS bundles are folders; zip them so nothing is lost in the upload.
@@ -130,7 +130,7 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           cd out
-          for f in ScalaTunerDPF.clap; do
+          for f in ScalaTuner.clap; do
             [ -e "$f" ] && ditto -c -k --keepParent "$f" "$f.zip" && rm -rf "$f"
           done
           ls -la

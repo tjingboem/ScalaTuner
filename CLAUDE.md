@@ -2,6 +2,12 @@
 
 See `README.md` for what the plugin is. This file is the dated history of changes, same convention as the other repos in this family (ReaAC, ReaCat, ReaMaskM, ...).
 
+
+## The old ScalaTuner removed — 23 Dec 2026 (his word: "remove the old ScalaTuner")
+The first plug-in (`src/plugin.cc`, `src/gui.cc`, `src/plugin.h`, the Makefile, the CLAP headers in `include/`) is gone from the repo; the last version is in git (79c75e2, with the #55 scale-in-project change). Only ScalaTuner DPF (`port/`) is left. The pitch core in `src/` (retuner, resampler, scl.h) stays, the DPF build uses it. His installed `~/.clap/ScalaTuner.clap` was moved to `retired/` (git-ignored), so a project that still holds the old plug-in shows it missing: replace it with ScalaTuner DPF and choose the scale again. The notes below about "the old version" are history.
+
+## Renamed: ScalaTuner DPF is now ScalaTuner — 23 Dec 2026 (his word: "We should call it ScalaTuner from now on")
+Name and label "ScalaTuner", CMake target and file `ScalaTuner.clap`, Actions artifacts `ScalaTuner-linux/-macos/-windows`. The CLAP ID stays `org.tjingboem.scalatuner.dpf` (and the URI), so projects made with "ScalaTuner DPF" find the plug-in. Where the notes below say ScalaTuner DPF / ScalaTunerDPF.clap, read ScalaTuner / ScalaTuner.clap.
 ## Grid stripe hover: cents from root — 18 November 2026, committed and pushed (362abfb)
 
 tjingboem asked how to see more information about where a division stripe sits, relatively speaking. First tried replacing the stripe's plain degree-number label with its cents value, but tjingboem stopped that and clarified: keep the degree number exactly as it was, and show the extra information on HOVER instead.

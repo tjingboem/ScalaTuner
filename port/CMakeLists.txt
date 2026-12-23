@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.15)
-project(ScalaTunerDPF VERSION 0.2.0 LANGUAGES CXX C)
+project(ScalaTuner VERSION 0.2.0 LANGUAGES CXX C)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -57,11 +57,11 @@ set(CORE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 
 find_package(Threads REQUIRED)
 
-dpf_add_plugin(ScalaTunerDPF
+dpf_add_plugin(ScalaTuner
     TARGETS clap
     FILES_DSP src/ScalaTunerPlugin.cpp
               ${CORE}/retuner.cc ${CORE}/resampler.cc ${CORE}/resampler-table.cc
     FILES_UI  src/ScalaTunerUI.cpp
 )
-target_include_directories(ScalaTunerDPF PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src ${CORE} ${FFTW_INCLUDES})
-target_link_libraries(ScalaTunerDPF PUBLIC ${FFTW_LIBS} Threads::Threads)
+target_include_directories(ScalaTuner PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src ${CORE} ${FFTW_INCLUDES})
+target_link_libraries(ScalaTuner PUBLIC ${FFTW_LIBS} Threads::Threads)
